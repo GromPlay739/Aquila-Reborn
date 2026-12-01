@@ -5,7 +5,7 @@ using ServerExamineSystem = Content.Server.Examine.ExamineSystem;
 namespace Content.Server._Aquila.ProfileImage.Systems;
 
 /// <summary>
-/// Answers client requests for the profile image of an examined entity.
+/// Отвечает на клиентские запросы об изображении профиля осматриваемой сущности.
 /// </summary>
 public sealed class ProfileImageSystem : EntitySystem
 {

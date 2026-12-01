@@ -7,7 +7,7 @@ using Robust.Client.UserInterface;
 namespace Content.Client._Aquila.ProfileImage.Systems;
 
 /// <summary>
-/// Requests profile images of examined entities from the server.
+/// Запрашивает у сервера изображение профиля осматриваемых сущностей.
 /// </summary>
 public sealed class ProfileImageClientSystem : EntitySystem
 {

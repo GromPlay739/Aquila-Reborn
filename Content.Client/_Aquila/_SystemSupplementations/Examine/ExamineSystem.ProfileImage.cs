@@ -18,10 +18,10 @@ public sealed partial class ExamineSystem
     private const int ProfileImagePreviewSide = 128;
 
     /// <summary>
-    /// Shows the profile image preview in the currently opened details examine window.
+    /// Показывает превью картинки персонажа в открытом окне "Подробности".
     /// </summary>
-    /// <param name="target">Examined entity the opened window must belong to.</param>
-    /// <param name="png">PNG data to display, or <see langword="null"/> to remove the preview from the window.</param>
+    /// <param name="target">Осматриваемая сущность, которой должно принадлежать открытое окно.</param>
+    /// <param name="png">PNG-данные для показа или <see langword="null"/>, чтобы убрать превью из окна.</param>
     public void ShowProfileImage(EntityUid target, byte[]? png)
     {
         var popup = _examineTooltipOpen;

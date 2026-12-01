@@ -19,6 +19,9 @@
     sprite: _Aquila/Clothing/Security/HuntSecurity/hunter.rsi
   - type: Clothing
     sprite: _Aquila/Clothing/Security/HuntSecurity/hunter.rsi
+  - type: FingerprintMask
+  - type: Fiber
+    fiberMaterial: fibers-synthetic
 
 - type: entity
   parent: [ClothingScarfBase, BaseSecurityContraband]
@@ -77,7 +80,7 @@
     sprite: _Aquila/Clothing/Security/SecAgent/secagentalt.rsi
 
 - type: entity
-  parent: [ClothingOuterBase, BaseSecurityContraband]
+  parent: [ClothingOuterBase, AllowSuitStorageClothing, BaseSecurityContraband]
   id: ClothingOuterCoatSecAgent
   name: security agent coat
   description: A coat for security agents.
