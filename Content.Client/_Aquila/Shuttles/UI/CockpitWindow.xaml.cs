@@ -131,6 +131,8 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
         DockToggle.Pressed = NavRadar.ShowDocks;
         DockToggle.OnToggled += _ => NavRadar.ShowDocks = DockToggle.Pressed;
 
+        NavRadar.DockClicked += OnDockClicked;
+
         EngineToggle.OnToggled += _ =>
         {
             if (_updatingEngine)
@@ -255,6 +257,7 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
                 Margin = new Thickness(0f, 3f),
             };
 
+            button.Label.VAlign = Label.VAlignMode.Center;
             button.OnPressed += _ => RequestBeaconFTL?.Invoke(beacon.Entity, Angle.Zero);
             Destinations.AddChild(button);
         }
@@ -311,6 +314,32 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
         }
 
         BuildTargetDocks(previousTarget);
+        UpdateDockButtons();
+        UpdateDockHighlight();
+    }
+
+    private void OnDockClicked(NetEntity dock, bool isOwn)
+    {
+        if (_autoDocking)
+            AutoDockCancelRequested?.Invoke();
+
+        if (isOwn)
+        {
+            _selectedOwn = dock;
+
+            if (_ownDockButtons.TryGetValue(dock, out var ownButton))
+                ownButton.Pressed = true;
+
+            BuildTargetDocks(_selectedTarget);
+        }
+        else
+        {
+            _selectedTarget = dock;
+
+            if (_targetDockButtons.TryGetValue(dock, out var targetButton))
+                targetButton.Pressed = true;
+        }
+
         UpdateDockButtons();
         UpdateDockHighlight();
     }
@@ -382,6 +411,10 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
             _selectedTarget = target;
             targetButton.Pressed = true;
         }
+        else if (selectedTarget is { } missingTarget && IsSelectableTargetDock(missingTarget))
+        {
+            _selectedTarget = missingTarget;
+        }
         else
         {
             _selectedTarget = null;
@@ -392,6 +425,26 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
 
         if (_autoDocking && previousTarget != null && _selectedTarget == null)
             AutoDockCancelRequested?.Invoke();
+    }
+
+    private bool IsSelectableTargetDock(NetEntity dock)
+    {
+        if (_dockState == null)
+            return false;
+
+        foreach (var (grid, ports) in _dockState.Docks)
+        {
+            if (_shuttleNet is { } ownGrid && grid == ownGrid)
+                continue;
+
+            foreach (var port in ports)
+            {
+                if (port.Entity == dock)
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private float GetDockDistance(DockingPortState port, MapCoordinates? fallback)
@@ -445,6 +498,7 @@ public sealed partial class CockpitWindow : FancyWindow, IComputerWindow<Shuttle
             Margin = new Thickness(0f, 3f),
         };
 
+        button.Label.VAlign = Label.VAlignMode.Center;
         return button;
     }
 

@@ -46,6 +46,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
     public bool ShowIFFShuttles { get; set; } = true;
     public bool ShowDocks { get; set; } = true;
     public bool RotateWithEntity { get; set; } = true;
+    public bool RotateWithEye { get; set; } = false; // Goobstation
 
     public float MaximumIFFDistance { get; set; } = -1f; // Frontier
     public bool HideCoords { get; set; } = false; // Frontier
@@ -115,6 +116,8 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
         if (args.Function != EngineKeyFunctions.UIClick)
             return;
 
+        if (IsOverDock(args.RelativePixelPosition)) return; // Aquila Change
+
         _isMouseDown = true;
         _lastMousePos = args.RelativePosition;
         TryFireAtPosition(args.RelativePosition);
@@ -130,6 +133,8 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
         }
 
         _isMouseDown = false;
+
+        if (TrySelectDock(args.RelativePixelPosition)) return; // Aquila Change
 
         if (_coordinates == null || _rotation == null || OnRadarClick == null)
         {
@@ -221,6 +226,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
         ActualRadarRange = Math.Clamp(ActualRadarRange, WorldMinRange, WorldMaxRange);
 
         RotateWithEntity = state.RotateWithEntity;
+        RotateWithEye = state.RotateWithEye; // Goobstation
 
         // Frontier
         if (state.MaxIffRange != null)
@@ -259,6 +265,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
         var mapPos = _transform.ToMapCoordinates(_coordinates.Value);
         var posMatrix = Matrix3Helpers.CreateTransform(_coordinates.Value.Position, _rotation.Value);
         var ourEntRot = RotateWithEntity ? _transform.GetWorldRotation(xform) : _rotation.Value;
+        ourEntRot = RotateWithEye ? -IoCManager.Resolve<IEyeManager>().CurrentEye.Rotation : ourEntRot; // Goobstation
         var ourEntMatrix = Matrix3Helpers.CreateTransform(_transform.GetWorldPosition(xform), ourEntRot);
         var shuttleToWorld = Matrix3x2.Multiply(posMatrix, ourEntMatrix);
         Matrix3x2.Invert(shuttleToWorld, out var worldToShuttle);
@@ -266,6 +273,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
 
         // Frontier Corvax: north line drawing
         var rot = ourEntRot + _rotation.Value;
+        ResetDockHitBoxes(); // Aquila Change
         DrawNorthLine(handle, rot);
 
         // Draw our grid in detail
@@ -280,6 +288,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
 
             DrawGrid(handle, ourGridToView, (ourGridId.Value, ourGrid), color);
             DrawDocks(handle, ourGridId.Value, ourGridToView);
+            DrawDockSelection(handle, ourGridId.Value, ourGridToView, true); // Aquila Change
         }
 
         // Draw radar position on the station
@@ -485,6 +494,7 @@ public sealed partial class ShuttleNavControl : BaseShuttleControl
 
             DrawGrid(handle, curGridToView, grid, labelColor);
             DrawDocks(handle, gUid, curGridToView);
+            DrawDockSelection(handle, gUid, curGridToView, false); // Aquila Change
         }
 
         DrawDockLine(handle, worldToShuttle * shuttleToView); // Aquila Change
