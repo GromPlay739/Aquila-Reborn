@@ -1,0 +1,101 @@
+# Работа выполнена Claude (Anthropic).
+# ==========================================================
+# Верфь SoT: консоли покупки кораблей и стыковочные шлюзы для купленных кораблей.
+#
+# Как это работает:
+#   1) Консоль верфи (SotShipyardConsole*) стоит в магазине базы фракции. Платит она с общего счёта фракции
+#      (SotAthenaCargo / SotReapersCargo), того же, что и консоль закупок. Станция грида, на котором стоит консоль,
+#      должна иметь этот счёт (см. sot_shop.yml, станции SotStationAthena/Reapers).
+#   2) Купленный корабль стыкуется ТОЛЬКО со шлюзом верфи (SotShipyardDock*) своей стороны на том же гриде.
+#      Если шлюз занят, покупка запрещена. Шлюз ставится на краю базы там, где рядом свободный космос для корабля.
+#   3) Лидер (доступ SotFactionLeader) покупает, продаёт и пересоздаёт сразу, остальные запускают голосование
+#      (нужно большинство живых членов фракции на гриде консоли).
+#   4) Каталог кораблей: Other/sot_vessels.yml (там же описание, как добавить корабль).
+#   5) Спрайт консоли пока от консоли закупок (заглушка): замените состояния в Sprite на свои.
+# ==========================================================
+
+# ---------- Консоли верфи ----------
+
+- type: entity
+  abstract: true
+  parent: BaseComputer
+  id: SotShipyardConsoleBase
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/computers.rsi
+    layers:
+    - map: [ "computerLayerBody" ]
+      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      state: athena_computer
+    - map: [ "computerLayerKeyboard" ]
+      state: generic_keyboard
+    - map: [ "computerLayerScreen" ]
+      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      state: athena_screen
+    - map: [ "computerLayerKeys" ]
+      state: generic_keys
+    - map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
+      state: generic_panel_open
+  - type: ActivatableUI
+    key: enum.SotShipyardUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.SotShipyardUiKey.Key:
+        type: SotShipyardBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: AccessReader
+    access: []                          # доступ проверяет код: пользоваться может только своя фракция
+  - type: ApcPowerReceiver
+    needsPower: false                   # true - как обычная консоль, нужно питание
+
+- type: entity
+  parent: SotShipyardConsoleBase
+  id: SotShipyardConsoleAthena
+  components:
+  - type: SotShipyardConsole
+    side: Athena
+    account: SotAthenaCargo
+  - type: PointLight
+    color: "#4060ff"
+
+- type: entity
+  parent: SotShipyardConsoleBase
+  id: SotShipyardConsoleReapers
+  components:
+  - type: SotShipyardConsole
+    side: Reapers
+    account: SotReapersCargo
+  - type: Sprite
+    layers:
+    - map: [ "computerLayerBody" ]
+      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      state: reapers_computer
+    - map: [ "computerLayerKeyboard" ]
+      state: generic_keyboard
+    - map: [ "computerLayerScreen" ]
+      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      state: reapers_screen
+    - map: [ "computerLayerKeys" ]
+      state: generic_keys
+    - map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
+      state: generic_panel_open
+  - type: PointLight
+    color: "#ff3a20"
+
+# ---------- Стыковочные шлюзы верфи ----------
+# Ставятся на грид базы (как обычный стыковочный шлюз шаттла). Один шлюз на сторону на грид.
+
+- type: entity
+  parent: AirlockShuttle
+  id: SotShipyardDockAthena
+  components:
+  - type: SotShipyardDock
+    side: Athena
+
+- type: entity
+  parent: AirlockShuttle
+  id: SotShipyardDockReapers
+  components:
+  - type: SotShipyardDock
+    side: Reapers
