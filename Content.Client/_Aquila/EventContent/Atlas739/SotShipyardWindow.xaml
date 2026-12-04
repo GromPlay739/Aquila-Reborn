@@ -9,11 +9,6 @@
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True" Margin="8" SeparationOverride="6">
         <Label Name="BalanceLabel" HorizontalAlignment="Center" StyleClasses="LabelBig"/>
         <Label Name="DockLabel" HorizontalAlignment="Center"/>
-        <Label Name="ShipLabel" HorizontalAlignment="Center"/>
-        <BoxContainer Name="ShipButtons" Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
-            <Button Name="RecreateButton" HorizontalExpand="True" SetHeight="36"/>
-            <Button Name="SellButton" HorizontalExpand="True" SetHeight="36"/>
-        </BoxContainer>
         <BoxContainer Name="ProposalBox" Orientation="Vertical" HorizontalExpand="True" SeparationOverride="4">
             <RichTextLabel Name="ProposalLabel" HorizontalExpand="True"/>
             <ProgressBar Name="VotesBar" HorizontalExpand="True" MinValue="0.0" MaxValue="1.0" Value="0.0" SetHeight="22"/>
@@ -24,8 +19,13 @@
             </BoxContainer>
         </BoxContainer>
         <Label Name="HintLabel" HorizontalAlignment="Center" StyleClasses="LabelSubText"/>
-        <ScrollContainer VerticalExpand="True" HorizontalExpand="True" HScrollEnabled="False" MinHeight="160">
-            <BoxContainer Name="VesselList" Orientation="Vertical" HorizontalExpand="True" SeparationOverride="6"/>
-        </ScrollContainer>
+        <TabContainer Name="Tabs" VerticalExpand="True" HorizontalExpand="True">
+            <ScrollContainer Name="BuyTab" VerticalExpand="True" HorizontalExpand="True" HScrollEnabled="False" MinHeight="200">
+                <BoxContainer Name="VesselList" Orientation="Vertical" HorizontalExpand="True" SeparationOverride="6"/>
+            </ScrollContainer>
+            <ScrollContainer Name="ShipsTab" VerticalExpand="True" HorizontalExpand="True" HScrollEnabled="False" MinHeight="200">
+                <BoxContainer Name="ShipList" Orientation="Vertical" HorizontalExpand="True" SeparationOverride="6"/>
+            </ScrollContainer>
+        </TabContainer>
     </BoxContainer>
 </controls:FancyWindow>

@@ -17,7 +17,13 @@ public sealed class SotShipyardProposal
     /// <summary>Для покупки: ID корабля из каталога. Для продажи и пересоздания не используется.</summary>
     public string? Vessel;
 
+    /// <summary>Для покупки: выбранный ID корабля. Для продажи и пересоздания: ID корабля, с которым действуем.</summary>
+    public string? ShipId;
+
     public EntityUid Proposer;
+
+    /// <summary>Когда предложение создано (в CurTime сервера). До Created + MinVoteTime оно не выполняется.</summary>
+    public TimeSpan Created;
 
     /// <summary>Когда предложение сгорит (в CurTime сервера).</summary>
     public TimeSpan Expires;

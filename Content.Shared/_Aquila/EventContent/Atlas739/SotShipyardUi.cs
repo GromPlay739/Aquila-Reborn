@@ -33,15 +33,20 @@ public enum SotShipyardDockStatus : byte
     Occupied
 }
 
-/// <summary>Где купленный корабль фракции.</summary>
+/// <summary>Купленный корабль фракции в списке окна.</summary>
 [Serializable, NetSerializable]
-public enum SotShipyardShipStatus : byte
+public sealed class SotShipyardShipInfo
 {
-    None,
-    /// <summary>Пристыкован к шлюзу верфи: можно пересоздать или продать.</summary>
-    Docked,
-    /// <summary>Существует, но не в доке (в рейсе или бою).</summary>
-    Away
+    /// <summary>ID корабля (он же ID песочных часов).</summary>
+    public string ShipId = string.Empty;
+
+    /// <summary>ID прототипа корабля из каталога.</summary>
+    public string Vessel = string.Empty;
+
+    public int Price;
+
+    /// <summary>Пристыкован к шлюзу верфи (тогда доступно пересоздание).</summary>
+    public bool Docked;
 }
 
 [Serializable, NetSerializable]
@@ -51,10 +56,12 @@ public sealed class SotShipyardBuiState : BoundUserInterfaceState
     public bool HasAccount;
     public int Balance;
     public SotShipyardDockStatus Dock;
-    public SotShipyardShipStatus Ship;
 
-    /// <summary>ID прототипа купленного корабля (если он есть).</summary>
-    public string? OwnedVessel;
+    /// <summary>Купленные корабли фракции.</summary>
+    public List<SotShipyardShipInfo> Ships = new();
+
+    /// <summary>ID из пула фракции, не занятые другими кораблями.</summary>
+    public List<string> FreeShipIds = new();
 
     /// <summary>Идёт пересоздание корабля, действия временно недоступны.</summary>
     public bool Busy;
@@ -65,11 +72,15 @@ public sealed class SotShipyardBuiState : BoundUserInterfaceState
     // ---- Предложение на голосовании ----
     public SotShipyardAction? ProposalAction;
     public string? ProposalVessel;
+    public string? ProposalShipId;
     public string ProposerName = string.Empty;
     public int Votes;
     public int Required;
     public List<NetEntity> Voters = new();
     public TimeSpan? ProposalExpires;
+
+    /// <summary>Не раньше этого момента предложение может быть выполнено (минимальное время голосования).</summary>
+    public TimeSpan? ProposalReadyAt;
 }
 
 /// <summary>
@@ -80,13 +91,17 @@ public sealed class SotShipyardRequestMessage : BoundUserInterfaceMessage
 {
     public SotShipyardAction Action;
 
-    /// <summary>Для покупки: ID корабля.</summary>
+    /// <summary>Для покупки: ID корабля из каталога.</summary>
     public string? Vessel;
 
-    public SotShipyardRequestMessage(SotShipyardAction action, string? vessel = null)
+    /// <summary>Для покупки: выбранный ID корабля из свободных. Для продажи и пересоздания: ID корабля.</summary>
+    public string? ShipId;
+
+    public SotShipyardRequestMessage(SotShipyardAction action, string? vessel = null, string? shipId = null)
     {
         Action = action;
         Vessel = vessel;
+        ShipId = shipId;
     }
 }
 

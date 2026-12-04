@@ -8,6 +8,7 @@
 // https://github.com/new-frontiers-14/frontier-station-14). Остальное (счёт фракции, голосование) написано под SoT.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Numerics;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Systems;
@@ -39,9 +40,11 @@ namespace Content.Server._Aquila.EventContent.Atlas739;
 ///     Верфь SoT: покупка кораблей фракцией за общий счёт, пересоздание и продажа.
 ///
 ///     Покупка: корабль грузится на скрытую карту и стыкуется с отдельным шлюзом верфи (SotShipyardDock) своей стороны.
-///     Если шлюз занят (или у фракции уже есть купленный корабль при SingleShip), покупка запрещена.
+///     Если шлюз занят, покупка запрещена. Лимита на число кораблей нет, но каждому нужен свой ID из пула
+///     фракции (ShipIds): он записывается в ShuttleLink песочных часов корабля, поэтому ID не повторяются.
 ///     Если корабль уничтожен, ничего не возвращается и не пересоздаётся.
-///     Если корабль стоит в доке верфи, его можно пересоздать (за небольшую плату) или продать за долю цены.
+///     Продать корабль (за долю цены) можно, где бы он ни был, пока на борту нет живых и он не в бою или прыжке.
+///     Пересоздать (за небольшую плату) можно только корабль, стоящий в доке верфи.
 ///
 ///     Кто решает: лидер фракции (доступ SotFactionLeader) выполняет действие сразу, остальные запускают голосование
 ///     (как у песочных часов): нужно большинство живых членов фракции на гриде консоли.
@@ -59,6 +62,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
     [Dependency] private readonly SharedCargoSystem _cargo = default!;
     [Dependency] private readonly SharedMapSystem _map = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
+    [Dependency] private readonly ShuttleLinkSystem _links = default!;
     [Dependency] private readonly ShuttleSystem _shuttle = default!;
     [Dependency] private readonly SotRoundSystem _round = default!;
     [Dependency] private readonly SotRuleSystem _rule = default!;
@@ -81,6 +85,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         public EntityUid Console;
         public EntityUid OldGrid;
         public string Vessel = string.Empty;
+        public string ShipId = string.Empty;
         public SotSide Side;
 
         /// <summary>Сколько вернуть, если новый корабль не удалось поставить (плата плюс цена корабля).</summary>
@@ -155,7 +160,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             return;
         }
 
-        if (Validate(uid, comp, args.Action, args.Vessel) is { } error)
+        if (Validate(uid, comp, args.Action, args.Vessel, args.ShipId) is { } error)
         {
             _popup.PopupEntity(Loc.GetString(error), uid, actor);
             UpdateUi(uid, comp, force: true);
@@ -165,7 +170,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         if (IsLeader(actor, comp))
         {
             comp.Proposal = null;
-            Execute(uid, comp, args.Action, args.Vessel, actor);
+            Execute(uid, comp, args.Action, args.Vessel, args.ShipId, actor);
             UpdateUi(uid, comp, force: true);
             return;
         }
@@ -176,18 +181,21 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             return;
         }
 
+        var now = _timing.CurTime;
         comp.Proposal = new SotShipyardProposal
         {
             Action = args.Action,
             Vessel = args.Vessel,
+            ShipId = args.ShipId,
             Proposer = actor,
-            Expires = _timing.CurTime + comp.ProposalTimeout
+            Created = now,
+            Expires = now + comp.ProposalTimeout
         };
         comp.Proposal.Voters.Add(actor);
 
         Announce(uid, Loc.GetString("sot-shipyard-say-proposal",
             ("name", Name(actor)),
-            ("action", DescribeAction(args.Action, args.Vessel))));
+            ("action", DescribeAction(args.Action, args.Vessel, args.ShipId))));
 
         Evaluate(uid, comp);
     }
@@ -240,8 +248,16 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         hash.Add(state.HasAccount);
         hash.Add(state.Balance);
         hash.Add(state.Dock);
-        hash.Add(state.Ship);
-        hash.Add(state.OwnedVessel);
+        foreach (var info in state.Ships)
+        {
+            hash.Add(info.ShipId);
+            hash.Add(info.Docked);
+        }
+
+        foreach (var id in state.FreeShipIds)
+            hash.Add(id);
+
+        hash.Add(state.ProposalShipId);
         hash.Add(state.Busy);
         hash.Add(state.ProposalAction);
         hash.Add(state.ProposalVessel);
@@ -280,20 +296,30 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             ? dock.DockedWith == null ? SotShipyardDockStatus.Free : SotShipyardDockStatus.Occupied
             : SotShipyardDockStatus.Missing;
 
-        if (TryGetOwnedShip(comp.Side, out var ship, out var purchased))
+        foreach (var (grid, purchased) in GetShips(comp.Side))
         {
-            state.OwnedVessel = purchased.Vessel.Id;
-            state.Ship = dock != null && IsDockedTo(dock, ship) ? SotShipyardShipStatus.Docked : SotShipyardShipStatus.Away;
+            state.Ships.Add(new SotShipyardShipInfo
+            {
+                ShipId = purchased.ShipId,
+                Vessel = purchased.Vessel.Id,
+                Price = purchased.Price,
+                Docked = dock != null && IsDockedTo(dock, grid)
+            });
         }
+
+        state.Ships.Sort((a, b) => string.CompareOrdinal(a.ShipId, b.ShipId));
+        state.FreeShipIds = GetFreeShipIds(comp);
 
         if (comp.Proposal is { } proposal)
         {
             state.ProposalAction = proposal.Action;
             state.ProposalVessel = proposal.Vessel;
+            state.ProposalShipId = proposal.ShipId;
             state.ProposerName = Exists(proposal.Proposer) ? Name(proposal.Proposer) : string.Empty;
             state.Votes = proposal.Voters.Count;
             state.Required = RequiredVotes(GetEligible(uid, comp.Side).Count);
             state.ProposalExpires = proposal.Expires;
+            state.ProposalReadyAt = proposal.Created + comp.MinVoteTime;
             foreach (var voter in proposal.Voters)
                 state.Voters.Add(GetNetEntity(voter));
         }
@@ -332,12 +358,16 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         return result;
     }
 
-    /// <summary>Сгоревшие предложения снимаются, голоса пересчитываются, при большинстве действие выполняется.</summary>
+    /// <summary>
+    ///     Сгоревшие предложения снимаются, голоса пересчитываются. Большинство должно продержаться
+    ///     не меньше MinVoteTime с создания предложения, только потом действие выполняется.
+    /// </summary>
     private void Evaluate(EntityUid uid, SotShipyardConsoleComponent comp)
     {
         if (comp.Proposal is { } proposal)
         {
-            if (_timing.CurTime >= proposal.Expires)
+            var now = _timing.CurTime;
+            if (now >= proposal.Expires)
             {
                 comp.Proposal = null;
                 Announce(uid, Loc.GetString("sot-shipyard-say-proposal-expired"));
@@ -347,16 +377,17 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
                 var eligible = GetEligible(uid, comp.Side);
                 proposal.Voters.RemoveWhere(v => !eligible.Contains(v));
 
-                if (proposal.Voters.Count >= RequiredVotes(eligible.Count))
+                if (proposal.Voters.Count >= RequiredVotes(eligible.Count)
+                    && now >= proposal.Created + comp.MinVoteTime)
                 {
                     comp.Proposal = null;
                     Announce(uid, Loc.GetString("sot-shipyard-say-proposal-passed"));
 
                     // Состояние могло измениться, пока шло голосование, поэтому проверяем заново.
-                    if (Validate(uid, comp, proposal.Action, proposal.Vessel) is { } error)
+                    if (Validate(uid, comp, proposal.Action, proposal.Vessel, proposal.ShipId) is { } error)
                         Announce(uid, Loc.GetString(error));
                     else
-                        Execute(uid, comp, proposal.Action, proposal.Vessel, proposal.Proposer);
+                        Execute(uid, comp, proposal.Action, proposal.Vessel, proposal.ShipId, proposal.Proposer);
                 }
             }
         }
@@ -369,7 +400,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
     #region Проверки
 
     /// <summary>Возвращает ключ локализации причины отказа или null, если действие допустимо.</summary>
-    private string? Validate(EntityUid console, SotShipyardConsoleComponent comp, SotShipyardAction action, string? vesselId)
+    private string? Validate(EntityUid console, SotShipyardConsoleComponent comp, SotShipyardAction action, string? vesselId, string? shipId)
     {
         if (IsBusy(comp.Side))
             return "sot-shipyard-error-busy";
@@ -394,8 +425,8 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
                     return "sot-shipyard-error-no-vessel";
                 }
 
-                if (comp.SingleShip && TryGetOwnedShip(comp.Side, out _, out _))
-                    return "sot-shipyard-error-has-ship";
+                if (shipId == null || !GetFreeShipIds(comp).Contains(shipId))
+                    return "sot-shipyard-error-bad-id";
 
                 if (dock.DockedWith != null)
                     return "sot-shipyard-error-dock-occupied";
@@ -406,20 +437,21 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
                 return null;
             }
 
-            case SotShipyardAction.Recreate:
             case SotShipyardAction.Sell:
+            case SotShipyardAction.Recreate:
             {
-                if (!TryGetOwnedShip(comp.Side, out var ship, out var purchased))
+                if (shipId == null || !TryGetShip(comp.Side, shipId, out var ship, out var purchased))
                     return "sot-shipyard-error-no-ship";
-
-                if (!IsDockedTo(dock, ship))
-                    return "sot-shipyard-error-ship-away";
 
                 if (GetShipBlocker(ship) is { } blocker)
                     return blocker;
 
+                // Продать можно где угодно, а пересоздать только корабль, стоящий в доке верфи.
                 if (action == SotShipyardAction.Recreate)
                 {
+                    if (!IsDockedTo(dock, ship))
+                        return "sot-shipyard-error-ship-away";
+
                     if (!_proto.HasIndex<SotVesselPrototype>(purchased.Vessel))
                         return "sot-shipyard-error-no-vessel";
 
@@ -470,24 +502,33 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
 
     #region Действия
 
-    private void Execute(EntityUid console, SotShipyardConsoleComponent comp, SotShipyardAction action, string? vesselId, EntityUid actor)
+    private void Execute(
+        EntityUid console,
+        SotShipyardConsoleComponent comp,
+        SotShipyardAction action,
+        string? vesselId,
+        string? shipId,
+        EntityUid actor)
     {
+        if (shipId == null)
+            return;
+
         switch (action)
         {
             case SotShipyardAction.Buy:
                 if (vesselId != null && _proto.TryIndex<SotVesselPrototype>(vesselId, out var vessel))
-                    Buy(console, comp, vessel, actor);
+                    Buy(console, comp, vessel, shipId, actor);
                 break;
             case SotShipyardAction.Recreate:
-                Recreate(console, comp, actor);
+                Recreate(console, comp, shipId, actor);
                 break;
             case SotShipyardAction.Sell:
-                Sell(console, comp, actor);
+                Sell(console, comp, shipId, actor);
                 break;
         }
     }
 
-    private void Buy(EntityUid console, SotShipyardConsoleComponent comp, SotVesselPrototype vessel, EntityUid actor)
+    private void Buy(EntityUid console, SotShipyardConsoleComponent comp, SotVesselPrototype vessel, string shipId, EntityUid actor)
     {
         if (!TryChangeBalance(console, comp, -vessel.Price))
         {
@@ -495,7 +536,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             return;
         }
 
-        if (TrySpawnAndDock(console, comp, vessel, out var error) == null)
+        if (TrySpawnAndDock(console, comp, vessel, shipId, out var error) == null)
         {
             TryChangeBalance(console, comp, vessel.Price);
             Announce(console, Loc.GetString(error!));
@@ -503,16 +544,17 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         }
 
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(actor):player} bought SoT ship {vessel.ID} for {vessel.Price} ({comp.Side})");
+            $"{ToPrettyString(actor):player} bought SoT ship {vessel.ID} as {shipId} for {vessel.Price} ({comp.Side})");
 
         Announce(console, Loc.GetString("sot-shipyard-say-bought",
             ("vessel", Loc.GetString(vessel.Name)),
+            ("id", shipId),
             ("price", vessel.Price)));
     }
 
-    private void Sell(EntityUid console, SotShipyardConsoleComponent comp, EntityUid actor)
+    private void Sell(EntityUid console, SotShipyardConsoleComponent comp, string shipId, EntityUid actor)
     {
-        if (!TryGetOwnedShip(comp.Side, out var ship, out var purchased))
+        if (!TryGetShip(comp.Side, shipId, out var ship, out var purchased))
             return;
 
         var refund = (int) (purchased.Price * comp.SellRate);
@@ -522,14 +564,14 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         QueueDel(ship);
 
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(actor):player} sold SoT ship {vessel} for {refund} ({comp.Side})");
+            $"{ToPrettyString(actor):player} sold SoT ship {vessel} ({shipId}) for {refund} ({comp.Side})");
 
-        Announce(console, Loc.GetString("sot-shipyard-say-sold", ("price", refund)));
+        Announce(console, Loc.GetString("sot-shipyard-say-sold", ("id", shipId), ("price", refund)));
     }
 
-    private void Recreate(EntityUid console, SotShipyardConsoleComponent comp, EntityUid actor)
+    private void Recreate(EntityUid console, SotShipyardConsoleComponent comp, string shipId, EntityUid actor)
     {
-        if (!TryGetOwnedShip(comp.Side, out var ship, out var purchased))
+        if (!TryGetShip(comp.Side, shipId, out var ship, out var purchased))
             return;
 
         var fee = RecreateFee(comp, purchased.Price);
@@ -544,6 +586,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             Console = console,
             OldGrid = ship,
             Vessel = purchased.Vessel.Id,
+            ShipId = shipId,
             Side = comp.Side,
             Refund = fee + purchased.Price
         });
@@ -552,9 +595,9 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         QueueDel(ship);
 
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(actor):player} recreated SoT ship {purchased.Vessel} for {fee} ({comp.Side})");
+            $"{ToPrettyString(actor):player} recreated SoT ship {purchased.Vessel} ({shipId}) for {fee} ({comp.Side})");
 
-        Announce(console, Loc.GetString("sot-shipyard-say-recreating", ("price", fee)));
+        Announce(console, Loc.GetString("sot-shipyard-say-recreating", ("id", shipId), ("price", fee)));
     }
 
     private void FinishRecreate(PendingRecreate pending)
@@ -567,9 +610,11 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
 
         string? error = null;
         if (_proto.TryIndex<SotVesselPrototype>(pending.Vessel, out var vessel)
-            && TrySpawnAndDock(pending.Console, comp, vessel, out error) != null)
+            && TrySpawnAndDock(pending.Console, comp, vessel, pending.ShipId, out error) != null)
         {
-            Announce(pending.Console, Loc.GetString("sot-shipyard-say-recreated", ("vessel", Loc.GetString(vessel.Name))));
+            Announce(pending.Console, Loc.GetString("sot-shipyard-say-recreated",
+                ("vessel", Loc.GetString(vessel.Name)),
+                ("id", pending.ShipId)));
         }
         else
         {
@@ -590,7 +635,7 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
     ///     Грузит корабль на скрытую карту и стыкует его со шлюзом верфи. При неудаче грид удаляется.
     /// </summary>
     /// <returns>Грид корабля или null (тогда в error ключ локализации причины).</returns>
-    private EntityUid? TrySpawnAndDock(EntityUid console, SotShipyardConsoleComponent comp, SotVesselPrototype vessel, out string? error)
+    private EntityUid? TrySpawnAndDock(EntityUid console, SotShipyardConsoleComponent comp, SotVesselPrototype vessel, string shipId, out string? error)
     {
         error = null;
 
@@ -626,9 +671,18 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             return null;
         }
 
+        var shuttleDocks = _docking.GetDocks(grid);
+        if (shuttleDocks.Count == 0)
+        {
+            Log.Error($"SoT: на корабле {vessel.ID} нет ни одного стыковочного шлюза (нужен AirlockShuttle на краю корпуса)");
+            QueueDel(grid);
+            error = "sot-shipyard-error-ship-no-dock";
+            return null;
+        }
+
         // Стыкуем только со шлюзом верфи: пробуем каждый шлюз корабля именно с ним.
         DockingConfig? config = null;
-        foreach (var shuttleDock in _docking.GetDocks(grid))
+        foreach (var shuttleDock in shuttleDocks)
         {
             config = _docking.GetDockingConfig(grid, baseGrid, shuttleDock.Owner, shuttleDock.Comp, dockUid, dock);
             if (config != null)
@@ -637,7 +691,13 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
 
         if (config == null)
         {
-            Log.Error($"SoT: корабль {vessel.ID} не удалось состыковать со шлюзом верфи (нет стыковочного шлюза или нет места)");
+            // Движок возвращает null и при закреплённости, и при нехватке места, поэтому пишем всё, что можем проверить.
+            var dockXform = Transform(dockUid);
+            var shipDocksInfo = string.Join(", ", shuttleDocks.Select(d => $"{ToPrettyString(d.Owner)} закреплён={Transform(d.Owner).Anchored}"));
+            Log.Error($"SoT: корабль {vessel.ID} не стыкуется со шлюзом верфи {ToPrettyString(dockUid)} " +
+                      $"(закреплён={dockXform.Anchored}, поворот={dockXform.LocalRotation}, занят={dock.Docked}). " +
+                      $"Шлюзы корабля: {shipDocksInfo}. Размер корпуса: {loaded.Value.Comp.LocalAABB.Size}. " +
+                      "Если все шлюзы закреплены, значит корпус при стыковке задел бы тайлы базы: освободите место по всей ширине и длине корабля.");
             QueueDel(grid);
             error = "sot-shipyard-error-dock-failed";
             return null;
@@ -652,8 +712,24 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
             return null;
         }
 
+        // Записываем выбранный ID в песочные часы корабля (ShuttleLink), чтобы бой находил именно этот корабль.
+        var linked = false;
+        var links = EntityQueryEnumerator<ShuttleLinkComponent, TransformComponent>();
+        while (links.MoveNext(out var linkUid, out var link, out var linkXform))
+        {
+            if (linkUid != grid && linkXform.GridUid != grid)
+                continue;
+
+            link.Id = shipId;
+            linked = true;
+        }
+
+        if (!linked)
+            Log.Warning($"SoT: на корабле {vessel.ID} нет ShuttleLink (песочных часов), бой не найдёт его по ID {shipId}");
+
         var purchased = EnsureComp<SotPurchasedShipComponent>(grid);
         purchased.Side = comp.Side;
+        purchased.ShipId = shipId;
         purchased.Vessel = vessel.ID;
         purchased.Price = vessel.Price;
 
@@ -699,23 +775,54 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
         return dock.DockedWith is { } other && Transform(other).GridUid == shipGrid;
     }
 
-    /// <summary>Купленный корабль фракции (метка SotPurchasedShip), если он ещё существует.</summary>
-    private bool TryGetOwnedShip(SotSide side, out EntityUid grid, [NotNullWhen(true)] out SotPurchasedShipComponent? purchased)
+    /// <summary>Все существующие купленные корабли фракции (метка SotPurchasedShip).</summary>
+    private List<(EntityUid Grid, SotPurchasedShipComponent Ship)> GetShips(SotSide side)
     {
+        var result = new List<(EntityUid, SotPurchasedShipComponent)>();
         var query = EntityQueryEnumerator<SotPurchasedShipComponent>();
         while (query.MoveNext(out var uid, out var comp))
         {
             if (comp.Side != side || TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
+            result.Add((uid, comp));
+        }
+
+        return result;
+    }
+
+    private bool TryGetShip(SotSide side, string shipId, out EntityUid grid, [NotNullWhen(true)] out SotPurchasedShipComponent? purchased)
+    {
+        foreach (var (uid, ship) in GetShips(side))
+        {
+            if (ship.ShipId != shipId)
+                continue;
+
             grid = uid;
-            purchased = comp;
+            purchased = ship;
             return true;
         }
 
         grid = default;
         purchased = null;
         return false;
+    }
+
+    /// <summary>ID из пула фракции, которые не заняты ни одним кораблём (ни купленным, ни стоящим на карте).</summary>
+    private List<string> GetFreeShipIds(SotShipyardConsoleComponent comp)
+    {
+        var used = new HashSet<string>();
+        foreach (var (_, ship) in GetShips(comp.Side))
+            used.Add(ship.ShipId);
+
+        var free = new List<string>();
+        foreach (var id in comp.ShipIds)
+        {
+            if (!used.Contains(id) && !_links.TryGetShuttle(id, out _))
+                free.Add(id);
+        }
+
+        return free;
     }
 
     #endregion
@@ -755,16 +862,17 @@ public sealed class SotShipyardSystem : SharedSotShipyardSystem
 
     #endregion
 
-    private string DescribeAction(SotShipyardAction action, string? vesselId)
+    private string DescribeAction(SotShipyardAction action, string? vesselId, string? shipId)
     {
+        var id = shipId ?? string.Empty;
         switch (action)
         {
             case SotShipyardAction.Buy when vesselId != null && _proto.TryIndex<SotVesselPrototype>(vesselId, out var vessel):
-                return Loc.GetString("sot-shipyard-action-buy", ("vessel", Loc.GetString(vessel.Name)));
+                return Loc.GetString("sot-shipyard-action-buy", ("vessel", Loc.GetString(vessel.Name)), ("id", id));
             case SotShipyardAction.Recreate:
-                return Loc.GetString("sot-shipyard-action-recreate");
+                return Loc.GetString("sot-shipyard-action-recreate", ("id", id));
             case SotShipyardAction.Sell:
-                return Loc.GetString("sot-shipyard-action-sell");
+                return Loc.GetString("sot-shipyard-action-sell", ("id", id));
             default:
                 return string.Empty;
         }

@@ -18,6 +18,10 @@ public sealed partial class SotPurchasedShipComponent : Component
     [ViewVariables]
     public SotSide Side;
 
+    /// <summary>ID корабля (он же ID песочных часов, ShuttleLink), выбранный при покупке. Уникален.</summary>
+    [ViewVariables]
+    public string ShipId = string.Empty;
+
     [ViewVariables]
     public ProtoId<SotVesselPrototype> Vessel;
 

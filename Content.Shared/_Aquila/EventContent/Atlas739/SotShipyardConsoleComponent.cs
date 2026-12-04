@@ -40,11 +40,18 @@ public sealed partial class SotShipyardConsoleComponent : Component
     public TimeSpan ProposalTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    ///     true: у фракции может быть только один купленный корабль одновременно (нужно, чтобы ID песочных часов
-    ///     на кораблях не повторялись). Купить новый можно, когда прежний продан или уничтожен.
+    ///     Минимальная длительность голосования. Даже если большинство набралось сразу (например, во фракции
+    ///     один человек), предложение выполняется не раньше этого срока. Нужно для отладки голосования.
     /// </summary>
     [DataField]
-    public bool SingleShip = true;
+    public TimeSpan MinVoteTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     Пул ID кораблей фракции (ID песочных часов, ShuttleLink: athena1, athena2...). При покупке игрок выбирает
+    ///     свободный ID из пула, и он записывается в ShuttleLink корабля. Размер пула ограничивает число кораблей.
+    /// </summary>
+    [DataField]
+    public List<string> ShipIds = new();
 
     // ---- Рабочее состояние (заполняется сервером) ----
 

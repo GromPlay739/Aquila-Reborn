@@ -24,7 +24,7 @@ public sealed class SotShipyardBoundUserInterface : BoundUserInterface
         base.Open();
 
         _window = this.CreateWindowCenteredLeft<SotShipyardWindow>();
-        _window.OnRequest += (action, vessel) => SendMessage(new SotShipyardRequestMessage(action, vessel));
+        _window.OnRequest += (action, vessel, shipId) => SendMessage(new SotShipyardRequestMessage(action, vessel, shipId));
         _window.OnVote += () => SendMessage(new SotShipyardVoteMessage());
         _window.OnCancel += () => SendMessage(new SotShipyardCancelMessage());
     }

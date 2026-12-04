@@ -5,7 +5,8 @@
 # Как добавить корабль:
 #   1) Сделайте карту корабля (грид) с ВНЕШНИМ стыковочным шлюзом (AirlockShuttle) и песочными часами SoT
 #      (например HourglassAthena) с ShuttleLink id. Положите в Resources/Maps/_Aquila/EventContent/Atlas739/Ships/.
-#      ID часов у разных кораблей одной фракции лучше делать разными (athena1, athena2, ...).
+#      ID песочных часов на карте можно оставить любым: при покупке игрок выбирает ID из пула консоли (shipIds),
+#      и он перезаписывает ShuttleLink на корабле.
 #   2) Добавьте сюда прототип sotVessel: side, name/description (ключи локализации в sot-shipyard.ftl),
 #      size (Small | Medium | Large), price (кредиты) и shuttlePath (путь к карте, обязательно с ведущим "/").
 #
@@ -14,13 +15,13 @@
 # ==========================================================
 
 - type: sotVessel
-  id: SotAthenaOpolon
+  id: SotAthenaSmall
   side: Athena
-  name: sot-vessel-opolon-small-name
-  description: sot-vessel-opolon-small-desc
+  name: sot-vessel-athena-small-name
+  description: sot-vessel-athena-small-desc
   size: Small
   price: 1500
-  shuttlePath: /Maps/_Aquila/EventContent/Atlas739/SoT/Shuttles/Athena/Opolon_1.yml
+  shuttlePath: /Maps/_Aquila/EventContent/Atlas739/SoT/Shuttles/Athena/Opolon.yml
 
 - type: sotVessel
   id: SotAthenaMedium
@@ -32,13 +33,13 @@
   shuttlePath: /Maps/_Aquila/EventContent/Atlas739/Ships/athena_medium.yml
 
 - type: sotVessel
-  id: SotReapersOpolon
+  id: SotReapersSmall
   side: Reapers
-  name: sot-vessel-opolon-small-name
-  description: sot-vessel-opolon-small-desc
+  name: sot-vessel-reapers-small-name
+  description: sot-vessel-reapers-small-desc
   size: Small
   price: 1500
-  shuttlePath: /Maps/_Aquila/EventContent/Atlas739/SoT/Shuttles/Reapers/Opolon_1.yml
+  shuttlePath: /Maps/_Aquila/EventContent/Atlas739/SoT/Shuttles/Reapers/Opolon.yml
 
 - type: sotVessel
   id: SotReapersMedium
