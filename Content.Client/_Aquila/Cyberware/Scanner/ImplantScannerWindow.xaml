@@ -1,8 +1,9 @@
 <ui:FancyWindow xmlns="https://spacestation14.io"
                 xmlns:ui="clr-namespace:Content.Client.UserInterface.Controls"
+                xmlns:c="clr-namespace:Content.Client._Aquila.Cyberware"
                 Title="{Loc 'implant-scanner-ui-title'}"
-                MinSize="380 360"
-                SetSize="420 500">
+                MinSize="400 540"
+                SetSize="440 600">
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True"
                   Margin="8" SeparationOverride="6">
         <PanelContainer StyleClasses="PanelDark">
@@ -22,11 +23,17 @@
         <Label Text="{Loc 'implant-scanner-ui-results'}" StyleClasses="LabelKeyText"
                Margin="2 4 0 0" />
 
-        <PanelContainer StyleClasses="PanelDark" HorizontalExpand="True" VerticalExpand="True">
-            <ScrollContainer VerticalExpand="True" HScrollEnabled="False"
-                             ReserveScrollbarSpace="True" Margin="6">
-                <BoxContainer Name="ResultsContainer" Orientation="Vertical" SeparationOverride="4" />
-            </ScrollContainer>
+        <PanelContainer Name="EmptyCard" StyleClasses="PanelDark">
+            <RichTextLabel Name="EmptyLabel" Margin="10 8" />
         </PanelContainer>
+
+        <BoxContainer Name="ResultContainer" Orientation="Vertical" VerticalExpand="True"
+                      SeparationOverride="6" Visible="False">
+            <ScrollContainer VerticalExpand="True" HScrollEnabled="False"
+                             ReserveScrollbarSpace="True">
+                <c:CyberwareScannerResultControl Name="ResultControl"
+                                                 HorizontalExpand="True" />
+            </ScrollContainer>
+        </BoxContainer>
     </BoxContainer>
 </ui:FancyWindow>

@@ -111,7 +111,7 @@ public sealed class ImplantScannerSystem : EntitySystem
             if (console.ScanDoAfter is not { } scanDoAfter || !_doAfter.IsRunning(scanDoAfter))
             {
                 var status = console.ScanDoAfter is { } id ? _doAfter.GetStatus(id) : DoAfterStatus.Invalid;
-                var user = console.ScanDoAfter?.Uid ?? console.ScanTarget ?? uid;
+                var user = console.ScanUser ?? console.ScanTarget ?? uid;
                 FinishScan(consoleEnt, console.ScanTarget, user, console.Deep, status == DoAfterStatus.Cancelled);
                 continue;
             }
@@ -241,7 +241,10 @@ public sealed class ImplantScannerSystem : EntitySystem
             return false;
 
         var time = deep ? scanner.DeepScanTime : scanner.QuickScanTime;
-        var doAfter = new DoAfterArgs(EntityManager, user, time, new ImplantScannerDoAfterEvent(deep), console.Owner, target: target, used: console.Owner)
+        var doAfterComp = EnsureComp<DoAfterComponent>(console.Owner);
+        console.Comp.ScanUser = user;
+
+        var doAfter = new DoAfterArgs(EntityManager, console.Owner, time, new ImplantScannerDoAfterEvent(deep), console.Owner, target: target, used: console.Owner)
         {
             BreakOnMove = false,
             BreakOnDamage = false,
@@ -249,9 +252,10 @@ public sealed class ImplantScannerSystem : EntitySystem
             RequireCanInteract = false,
             NeedHand = false,
             MultiplyDelay = false,
+            FaceTarget = false,
         };
 
-        if (!_doAfter.TryStartDoAfter(doAfter, out var id))
+        if (!_doAfter.TryStartDoAfter(doAfter, out var id, doAfterComp))
             return false;
 
         console.Comp.Scanning = true;
@@ -374,7 +378,7 @@ public sealed class ImplantScannerSystem : EntitySystem
 
         args.Handled = true;
 
-        FinishScan(ent, args.Target, args.User, args.Deep, args.Cancelled);
+        FinishScan(ent, args.Target, ent.Comp.ScanUser ?? args.User, args.Deep, args.Cancelled);
     }
 
     private void FinishScan(
@@ -572,7 +576,7 @@ public sealed class ImplantScannerSystem : EntitySystem
             return;
         }
 
-        var user = console.Comp.ScanDoAfter?.Uid ?? console.Comp.ScanTarget ?? console.Owner;
+        var user = console.Comp.ScanUser ?? console.Comp.ScanTarget ?? console.Owner;
         FinishScan(console, console.Comp.ScanTarget, user, console.Comp.Deep, cancelled: true);
     }
 
@@ -584,6 +588,7 @@ public sealed class ImplantScannerSystem : EntitySystem
         console.Comp.Scanning = false;
         console.Comp.Deep = false;
         console.Comp.ScanTarget = null;
+        console.Comp.ScanUser = null;
         console.Comp.ScanDoAfter = null;
         console.Comp.NextRadiationAt = TimeSpan.Zero;
         console.Comp.InsertTick = GameTick.Zero;
@@ -599,11 +604,7 @@ public sealed class ImplantScannerSystem : EntitySystem
                 console.Comp.Scanning,
                 console.Comp.Deep,
                 targetName,
-                new List<string>(),
-                CyberwareScannerSystem.LevelNone,
-                0,
-                0,
-                false));
+                null));
 
             return;
         }
@@ -612,11 +613,7 @@ public sealed class ImplantScannerSystem : EntitySystem
             false,
             result.Deep,
             targetName,
-            result.Implants,
-            result.Level,
-            (int) result.Risk,
-            (int) result.CriticalLevel,
-            true));
+            result));
     }
 
     private string GetTargetName(ImplantScannerConsoleComponent console)
