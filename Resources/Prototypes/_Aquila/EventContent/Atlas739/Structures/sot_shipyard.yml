@@ -28,12 +28,12 @@
     sprite: Structures/Machines/computers.rsi
     layers:
     - map: [ "computerLayerBody" ]
-      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      sprite: _Aquila/EventContent/Atlas739/sot_shipyard_console.rsi
       state: athena_computer
     - map: [ "computerLayerKeyboard" ]
       state: generic_keyboard
     - map: [ "computerLayerScreen" ]
-      sprite: _Aquila/EventContent/Atlas739/sot_shop_console.rsi
+      sprite: _Aquila/EventContent/Atlas739/sot_shipyard_console.rsi
       state: athena_screen
     - map: [ "computerLayerKeys" ]
       state: generic_keys
@@ -89,17 +89,18 @@
     color: "#ff3a20"
 
 # ---------- Стыковочные шлюзы верфи ----------
-# Ставятся на грид базы (как обычный стыковочный шлюз шаттла). Один шлюз на сторону на грид.
+# Ставятся на грид базы. Это фракционные стыковочные шлюзы (sot_doors.yml): открываются только своей фракции,
+# неразрушимы и не открепляются. Один шлюз верфи на сторону на грид.
 
 - type: entity
-  parent: AirlockShuttle
+  parent: SotAirlockShuttleAthena
   id: SotShipyardDockAthena
   components:
   - type: SotShipyardDock
     side: Athena
 
 - type: entity
-  parent: AirlockShuttle
+  parent: SotAirlockShuttleReapers
   id: SotShipyardDockReapers
   components:
   - type: SotShipyardDock
