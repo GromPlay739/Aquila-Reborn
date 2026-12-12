@@ -1,11 +1,12 @@
 using Content.Server._Aquila.AtmosPower.Systems;
 using Content.Shared.Atmos;
+using Robust.Shared.Audio;
 
 namespace Content.Server._Aquila.AtmosPower.Components;
 
 /// <summary>
-/// Отключает питание машины, пока давление или содержание выбранного газа в атмосфере вокруг неё
-/// не входят в допустимые границы. Нижняя и верхняя границы задаются отдельно для давления и для газа.
+/// Отключает питание машины, пока давление, температура или содержание выбранного газа в атмосфере вокруг неё
+/// не входят в допустимые границы. Нижняя и верхняя границы задаются отдельно для давления, температуры и газа.
 /// Пример: индустриальный станок, которому для работы нужно высокое давление, сам обесточивается,
 /// когда атмосфера помещения выходит за пределы рабочего диапазона, и оживает, когда условия возвращаются.
 /// </summary>
@@ -13,6 +14,8 @@ namespace Content.Server._Aquila.AtmosPower.Components;
 [Access(typeof(AtmospherePowerGateSystem))]
 public sealed partial class AtmospherePowerGateComponent : Component
 {
+    private const float SwitchSoundVariation = 0.05f;
+
     /// <summary>
     /// Нижняя граница давления в кПа, при которой машина ещё работает.
     /// </summary>
@@ -44,6 +47,18 @@ public sealed partial class AtmospherePowerGateComponent : Component
     public float MaxGasMoles = 1000f;
 
     /// <summary>
+    /// Нижняя граница температуры в кельвинах, при которой машина ещё работает.
+    /// </summary>
+    [DataField]
+    public float MinTemperature = 0f;
+
+    /// <summary>
+    /// Верхняя граница температуры в кельвинах, при которой машина ещё работает.
+    /// </summary>
+    [DataField]
+    public float MaxTemperature = 1000f;
+
+    /// <summary>
     /// Как часто проверяются условия атмосферы.
     /// </summary>
     [DataField]
@@ -60,6 +75,24 @@ public sealed partial class AtmospherePowerGateComponent : Component
     /// </summary>
     [DataField]
     public LocId EnabledMessage = "atmosphere-power-gate-enabled";
+
+    /// <summary>
+    /// Звук, который играет, когда питание возвращается.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier EnabledSound = new SoundPathSpecifier("/Audio/_CorvaxGoob/Machine/terminal_on.ogg")
+    {
+        Params = AudioParams.Default.WithVariation(SwitchSoundVariation)
+    };
+
+    /// <summary>
+    /// Звук, который играет, когда питание отключается.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier DisabledSound = new SoundPathSpecifier("/Audio/_CorvaxGoob/Machine/terminal_off.ogg")
+    {
+        Params = AudioParams.Default.WithVariation(SwitchSoundVariation)
+    };
 
     /// <summary>
     /// Момент времени, когда условия атмосферы проверяются в следующий раз.
