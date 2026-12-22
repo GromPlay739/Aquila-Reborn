@@ -31,6 +31,7 @@ public sealed class CombatIndicatorSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<CombatModeComponent, ComponentStartup>(OnCombatModeStartup);
+        SubscribeLocalEvent<MindContainerComponent, MindAddedMessage>(OnMindAdded);
         SubscribeLocalEvent<CombatIndicatorComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<CombatIndicatorComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<CombatIndicatorComponent, CombatIndicatorToggleActionEvent>(OnToggleAction);
@@ -78,16 +79,34 @@ public sealed class CombatIndicatorSystem : EntitySystem
 
     private void OnCombatModeStartup(Entity<CombatModeComponent> ent, ref ComponentStartup args)
     {
-        if (HasComp<ActionsComponent>(ent))
-            EnsureComp<CombatIndicatorComponent>(ent);
+        if (!HasComp<ActionsComponent>(ent))
+            return;
+
+        if (!HasMind(ent))
+            return;
+
+        EnsureIndicator(ent);
+    }
+
+    private void OnMindAdded(Entity<MindContainerComponent> ent, ref MindAddedMessage args)
+    {
+        if (!ent.Comp.HasMind)
+            return;
+
+        if (!HasComp<CombatModeComponent>(ent.Owner))
+            return;
+
+        if (!HasComp<ActionsComponent>(ent))
+            return;
+
+        EnsureIndicator(ent.Owner);
     }
 
     private void OnStartup(Entity<CombatIndicatorComponent> ent, ref ComponentStartup args)
     {
         EnsureComp<StatusIconComponent>(ent.Owner);
         EnsureComp<AppearanceComponent>(ent.Owner);
-        _actions.AddAction(ent.Owner, ref ent.Comp.ToggleActionEntity, ent.Comp.ToggleAction);
-        DirtyField(ent.Owner, ent.Comp, nameof(CombatIndicatorComponent.ToggleActionEntity));
+        EnsureToggleAction(ent);
     }
 
     private void OnShutdown(Entity<CombatIndicatorComponent> ent, ref ComponentShutdown args)
@@ -143,6 +162,34 @@ public sealed class CombatIndicatorSystem : EntitySystem
 
     private void OnMindRemoved(Entity<CombatIndicatorComponent> ent, ref MindRemovedMessage args)
     {
-        SetActive(ent.AsNullable(), false);
+        RemComp<CombatIndicatorComponent>(ent);
+    }
+
+    private void EnsureIndicator(EntityUid uid)
+    {
+        if (TryComp<CombatIndicatorComponent>(uid, out var indicator))
+        {
+            EnsureToggleAction((uid, indicator));
+            return;
+        }
+
+        EnsureComp<CombatIndicatorComponent>(uid);
+    }
+
+    private void EnsureToggleAction(Entity<CombatIndicatorComponent> ent)
+    {
+        if (!HasMind(ent))
+            return;
+
+        _actions.AddAction(ent.Owner, ref ent.Comp.ToggleActionEntity, ent.Comp.ToggleAction);
+        DirtyField(ent.Owner, ent.Comp, nameof(CombatIndicatorComponent.ToggleActionEntity));
+    }
+
+    private bool HasMind(EntityUid uid)
+    {
+        if (!TryComp<MindContainerComponent>(uid, out var mind))
+            return false;
+
+        return mind.HasMind;
     }
 }
