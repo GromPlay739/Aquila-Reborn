@@ -116,6 +116,14 @@ public sealed class SotRuleSystem : GameRuleSystem<SotRuleComponent>
         return null;
     }
 
+    /// <summary>Журнал битв активного правила SoT. false, если правило SoT не активно.</summary>
+    public bool TryGetBattles(out IReadOnlyList<SotBattle> battles)
+    {
+        var active = TryGetActiveRule(out var rule);
+        battles = active ? rule.Comp.Battles : Array.Empty<SotBattle>();
+        return active;
+    }
+
     /// <summary>Участвуют ли часы с этим ID в идущей битве.</summary>
     public bool IsInActiveBattle(string id)
     {
