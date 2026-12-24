@@ -1,0 +1,10 @@
+sot-radio-channel-athena = Афина
+sot-radio-channel-reapers = Жнецы
+ent-EncryptionKeySotAthena = ключ шифрования Афины
+    .desc = Открывает доступ к каналу связи Афины.
+ent-ClothingHeadsetSotAthena = гарнитура Афины
+    .desc = Даёт удобно говорить с другими членами экипажа.
+ent-EncryptionKeySotReapers = ключ шифрования Жнецов
+    .desc = Открывает доступ к каналу связи Жнецов.
+ent-ClothingHeadsetSotReapers = гарнитура Жнецов
+    .desc = Даёт удобно говорить с другими членами экипажа.

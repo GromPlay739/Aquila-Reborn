@@ -1,0 +1,82 @@
+# Работа выполнена Claude (Anthropic).
+# Радиосвязь фракций SoT: каналы, ключи, гарнитуры.
+
+# ---------- Athena ----------
+- type: radioChannel
+  id: SotAthena
+  name: sot-radio-channel-athena
+  keycode: 'х'
+  frequency: 1951
+  color: "#4f7fff"
+  longRange: true
+
+- type: entity
+  parent: EncryptionKey
+  id: EncryptionKeySotAthena
+  name: ключ шифрования Афины
+  description: Открывает закрытый канал связи Афины.
+  suffix: SoT
+  components:
+  - type: EncryptionKey
+    channels:
+    - SotAthena
+    defaultChannel: SotAthena
+  - type: Sprite
+    layers:
+    - state: crypt_blue
+
+- type: entity
+  parent: ClothingHeadset
+  id: ClothingHeadsetSotAthena
+  name: гарнитура Афины
+  description: Гарнитура с закрытым каналом связи Афины.
+  suffix: SoT
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots:
+      - EncryptionKeySotAthena
+  - type: Sprite
+    sprite: _Aquila/EventContent/Atlas739/Headset/athena.rsi
+  - type: Clothing
+    sprite: _Aquila/EventContent/Atlas739/Headset/athena.rsi
+
+# ---------- Reapers ----------
+- type: radioChannel
+  id: SotReapers
+  name: sot-radio-channel-reapers
+  keycode: 'щ'
+  frequency: 1952
+  color: "#ff4a30"
+  longRange: true
+
+- type: entity
+  parent: EncryptionKey
+  id: EncryptionKeySotReapers
+  name: ключ шифрования Жнецов
+  description: Открывает закрытый канал связи Жнецов.
+  suffix: SoT
+  components:
+  - type: EncryptionKey
+    channels:
+    - SotReapers
+    defaultChannel: SotReapers
+  - type: Sprite
+    layers:
+    - state: crypt_red
+
+- type: entity
+  parent: ClothingHeadset
+  id: ClothingHeadsetSotReapers
+  name: гарнитура Жнецов
+  description: Гарнитура с закрытым каналом связи Жнецов.
+  suffix: SoT
+  components:
+  - type: ContainerFill
+    containers:
+      key_slots:
+      - EncryptionKeySotReapers
+  - type: Sprite
+    sprite: _Aquila/EventContent/Atlas739/Headset/reapers.rsi
+  - type: Clothing
+    sprite: _Aquila/EventContent/Atlas739/Headset/reapers.rsi
