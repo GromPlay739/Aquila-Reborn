@@ -1,0 +1,34 @@
+# Работа выполнена Claude (Anthropic).
+# Ящик SoT со случайным лутом. Шанс ананаса меняется полем prob.
+
+- type: entity
+  parent: CratePlastic # спрайт Structures/Storage/Crates/plastic.rsi
+  id: CrateSotLoot
+  name: ящик с добычей
+  description: Фрукты и боеприпасы. Что внутри - как повезёт.
+  suffix: SoT, случайный лут
+  components:
+  - type: EntityTableContainerFill
+    containers:
+      entity_storage: !type:AllSelector
+        children:
+        - id: SoTPineapple
+          prob: 0.1
+        - id: SoTMango
+          amount: !type:RangeNumberSelector
+            range: 0, 2
+        - id: SoTBanana
+          amount: !type:RangeNumberSelector
+            range: 0, 5
+        - id: BoxLethalshot
+          amount: !type:RangeNumberSelector
+            range: 0, 2
+        - id: BoxShotgunSlug
+          amount: !type:RangeNumberSelector
+            range: 0, 2
+        - id: MagazineBoxMagnum
+          amount: !type:RangeNumberSelector
+            range: 0, 2
+        - id: MagazineBoxMagnumAP
+          amount: !type:RangeNumberSelector
+            range: 0, 2
