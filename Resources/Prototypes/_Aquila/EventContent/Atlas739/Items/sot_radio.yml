@@ -13,8 +13,6 @@
 - type: entity
   parent: EncryptionKey
   id: EncryptionKeySotAthena
-  name: ключ шифрования Афины
-  description: Открывает закрытый канал связи Афины.
   suffix: SoT
   components:
   - type: EncryptionKey
@@ -28,8 +26,6 @@
 - type: entity
   parent: ClothingHeadset
   id: ClothingHeadsetSotAthena
-  name: гарнитура Афины
-  description: Гарнитура с закрытым каналом связи Афины.
   suffix: SoT
   components:
   - type: ContainerFill
@@ -53,8 +49,6 @@
 - type: entity
   parent: EncryptionKey
   id: EncryptionKeySotReapers
-  name: ключ шифрования Жнецов
-  description: Открывает закрытый канал связи Жнецов.
   suffix: SoT
   components:
   - type: EncryptionKey
@@ -67,9 +61,6 @@
 
 - type: entity
   parent: ClothingHeadset
-  id: ClothingHeadsetSotReapers
-  name: гарнитура Жнецов
-  description: Гарнитура с закрытым каналом связи Жнецов.
   suffix: SoT
   components:
   - type: ContainerFill
